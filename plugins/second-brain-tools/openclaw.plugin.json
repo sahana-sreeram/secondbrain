@@ -1,0 +1,44 @@
+{
+  "id": "second-brain-tools",
+  "name": "Second Brain Tools",
+  "description": "Typed tools for deterministic personal task, goal, calendar, and schedule operations.",
+  "version": "0.1.0",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "pythonPath": {
+        "type": "string",
+        "description": "Python executable; defaults to python3."
+      },
+      "databasePath": {
+        "type": "string",
+        "description": "Persistent SQLite database path."
+      },
+      "projectRoot": {
+        "type": "string",
+        "description": "Directory containing the secondbrain Python package."
+      },
+      "hardCapUsd": {
+        "type": "number",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Application-enforced monthly model budget; defaults to 9 USD."
+      }
+    }
+  },
+  "activation": {
+    "onStartup": true
+  },
+  "contracts": {
+    "tools": [
+      "second_brain_add_task",
+      "second_brain_add_goal",
+      "second_brain_add_fixed_event",
+      "second_brain_complete_task",
+      "second_brain_replan",
+      "second_brain_agenda",
+      "second_brain_sync_calendar",
+      "second_brain_morning_brief"
+    ]
+  }
+}

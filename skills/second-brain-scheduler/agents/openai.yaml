@@ -1,0 +1,4 @@
+interface:
+  display_name: "Second Brain Scheduler"
+  short_description: "Automatically schedule tasks and goals."
+  default_prompt: "Capture my task or goal with typed tools, replan deterministically, and explain what changed."

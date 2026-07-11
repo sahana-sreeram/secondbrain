@@ -1,0 +1,70 @@
+services:
+  init-permissions:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.openclaw
+      args:
+        OPENCLAW_VERSION: ${OPENCLAW_VERSION:-latest}
+    user: root
+    restart: "no"
+    volumes:
+      - openclaw_home:/home/node/.openclaw
+      - second_brain_state:/home/node/.openclaw/state
+    command:
+      - sh
+      - -c
+      - >-
+        mkdir -p /home/node/.openclaw/workspace/secondbrain
+        /home/node/.openclaw/workspace/skills
+        /home/node/.openclaw/workspace/plugins &&
+        cp -R /opt/secondbrain/secondbrain /home/node/.openclaw/workspace/secondbrain/ &&
+        cp /opt/secondbrain/pyproject.toml /home/node/.openclaw/workspace/secondbrain/ &&
+        cp -R /opt/secondbrain/skills/second-brain-scheduler /home/node/.openclaw/workspace/skills/ &&
+        cp -R /opt/secondbrain/plugins/second-brain-tools /home/node/.openclaw/workspace/plugins/ &&
+        if [ -d /home/node/.openclaw/extensions/second-brain-tools ]; then
+          cp -R /opt/secondbrain/plugins/second-brain-tools/. /home/node/.openclaw/extensions/second-brain-tools/;
+        fi &&
+        chown -R node:node /home/node/.openclaw
+
+  openclaw:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.openclaw
+      args:
+        OPENCLAW_VERSION: ${OPENCLAW_VERSION:-latest}
+    restart: unless-stopped
+    init: true
+    depends_on:
+      init-permissions:
+        condition: service_completed_successfully
+    environment:
+      TZ: ${TZ:-America/New_York}
+      OPENCLAW_GATEWAY_TOKEN: ${OPENCLAW_GATEWAY_TOKEN}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      SECOND_BRAIN_MODEL: ${SECOND_BRAIN_MODEL:-openai/gpt-5.4-mini}
+      SECOND_BRAIN_HARD_CAP_USD: ${SECOND_BRAIN_HARD_CAP_USD:-9}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REFRESH_TOKEN: ${GOOGLE_REFRESH_TOKEN:-}
+      GOOGLE_READ_CALENDAR_IDS: ${GOOGLE_READ_CALENDAR_IDS:-primary}
+      GOOGLE_WRITE_CALENDAR_ID: ${GOOGLE_WRITE_CALENDAR_ID:-}
+      MORNING_BRIEF_TIME: ${MORNING_BRIEF_TIME:-07:30}
+      TELEGRAM_OWNER_CHAT_ID: ${TELEGRAM_OWNER_CHAT_ID:-}
+      SECOND_BRAIN_DB: /home/node/.openclaw/state/second-brain.sqlite3
+    ports:
+      - "127.0.0.1:18789:18789"
+    volumes:
+      - openclaw_home:/home/node/.openclaw
+      - second_brain_state:/home/node/.openclaw/state
+    command: ["node", "dist/index.js", "gateway", "--allow-unconfigured", "--port", "18789", "--bind", "lan"]
+    healthcheck:
+      test: ["CMD", "node", "dist/index.js", "health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+volumes:
+  openclaw_home:
+  second_brain_state:

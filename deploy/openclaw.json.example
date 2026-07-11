@@ -1,0 +1,33 @@
+{
+  "agents": {
+    "defaults": {
+      "model": {
+        "primary": "openai/gpt-5.4-mini"
+      },
+      "models": {
+        "openai/gpt-5.4-mini": {
+          "params": {
+            "reasoningEffort": "low",
+            "maxTokens": 1200
+          }
+        }
+      }
+    }
+  },
+  "plugins": {
+    "entries": {
+      "second-brain-tools": {
+        "enabled": true,
+        "hooks": {
+          "allowConversationAccess": true
+        },
+        "config": {
+          "pythonPath": "python3",
+          "databasePath": "/home/node/.openclaw/state/second-brain.sqlite3",
+          "projectRoot": "/home/node/.openclaw/workspace/secondbrain",
+          "hardCapUsd": 9
+        }
+      }
+    }
+  }
+}

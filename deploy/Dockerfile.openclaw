@@ -1,0 +1,16 @@
+ARG OPENCLAW_VERSION=latest
+FROM ghcr.io/openclaw/openclaw:${OPENCLAW_VERSION}
+
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --chown=node:node secondbrain /opt/secondbrain/secondbrain
+COPY --chown=node:node skills/second-brain-scheduler /opt/secondbrain/skills/second-brain-scheduler
+COPY --chown=node:node plugins/second-brain-tools /opt/secondbrain/plugins/second-brain-tools
+COPY --chown=node:node pyproject.toml /opt/secondbrain/pyproject.toml
+
+USER node
+ENV PYTHONPATH=/home/node/.openclaw/workspace/secondbrain
+ENV SECOND_BRAIN_DB=/home/node/.openclaw/state/second-brain.sqlite3

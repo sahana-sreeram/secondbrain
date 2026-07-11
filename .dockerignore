@@ -1,0 +1,16 @@
+.git
+.env
+deploy/.env
+**/.env
+**/node_modules
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.mypy_cache
+.ruff_cache
+data
+backups
+*.db
+*.sqlite
+*.sqlite3
+
