@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
 
 from .db import Database
 from .scheduler import Scheduler
@@ -41,7 +42,7 @@ class SecondBrain:
         cached = self._cached_mutation(request_id, "add_task")
         if cached:
             return cached
-        fields = ["title", "duration_minutes", "deadline", "earliest_start", "priority", "energy", "work_type", "context", "min_block_minutes", "splittable"]
+        fields = ["title", "duration_minutes", "deadline", "earliest_start", "priority", "energy", "work_type", "context", "preferred_time", "min_block_minutes", "splittable"]
         values = {k: task[k] for k in fields if task.get(k) is not None}
         with self.db.connect() as conn:
             columns = ",".join(values)
@@ -50,6 +51,70 @@ class SecondBrain:
             task_id = cur.lastrowid
         plan = self.scheduler.replan()
         return self._store_mutation(request_id, "add_task", {"task_id": task_id, "plan": plan})
+
+    def plan_day(self, *, day: str, activities: list[dict], request_id: str | None = None,
+                 now: str | None = None) -> dict:
+        cached = self._cached_mutation(request_id, "plan_day")
+        if cached:
+            return cached
+        if not activities:
+            raise ValueError("At least one activity is required")
+        profile = self.db.profile()
+        timezone = ZoneInfo(profile["timezone"])
+        target_day = date.fromisoformat(day)
+        planning_now = datetime.fromisoformat(now) if now else datetime.now(timezone)
+        if planning_now.tzinfo is None:
+            planning_now = planning_now.replace(tzinfo=timezone)
+        else:
+            planning_now = planning_now.astimezone(timezone)
+        day_start = datetime.combine(target_day, time.fromisoformat(profile["schedule_start"]), timezone)
+        day_end = datetime.combine(target_day, time.fromisoformat(profile["schedule_end"]), timezone)
+        rows = []
+        for activity in activities:
+            title = str(activity.get("title", "")).strip()
+            duration = activity.get("duration_minutes")
+            if not title or not isinstance(duration, int) or duration <= 0:
+                raise ValueError("Every activity requires a title and positive duration_minutes")
+            earliest = activity.get("earliest_start") or day_start.isoformat()
+            deadline = activity.get("deadline") or day_end.isoformat()
+            earliest_dt = datetime.fromisoformat(earliest)
+            deadline_dt = datetime.fromisoformat(deadline)
+            if earliest_dt.tzinfo is None:
+                earliest_dt = earliest_dt.replace(tzinfo=timezone)
+            if deadline_dt.tzinfo is None:
+                deadline_dt = deadline_dt.replace(tzinfo=timezone)
+            if earliest_dt.date() != target_day or deadline_dt.date() != target_day or deadline_dt <= earliest_dt:
+                raise ValueError("Activity time constraints must form a valid interval on the requested day")
+            rows.append((
+                title, duration, deadline_dt.isoformat(), earliest_dt.isoformat(),
+                activity.get("priority", 3), activity.get("energy", "medium"),
+                activity.get("work_type", "shallow"), activity.get("context", "personal"),
+                activity.get("preferred_time", "any"), activity.get("min_block_minutes", 30),
+                1 if activity.get("splittable", True) else 0,
+            ))
+        with self.db.connect() as conn:
+            previous_task_id = conn.execute("SELECT COALESCE(MAX(id), 0) FROM tasks").fetchone()[0]
+            conn.executemany(
+                "INSERT INTO tasks (title,duration_minutes,deadline,earliest_start,priority,energy,work_type,context,preferred_time,min_block_minutes,splittable) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                rows,
+            )
+            task_ids = [row["id"] for row in conn.execute(
+                "SELECT id FROM tasks WHERE id > ? ORDER BY id", (previous_task_id,)
+            )]
+        plan = self.scheduler.replan(planning_now)
+        timetable = sorted([
+            block for block in plan["scheduled"]
+            if datetime.fromisoformat(block["starts_at"]).date() == target_day
+        ], key=lambda block: block["starts_at"])
+        result = {
+            "date": target_day.isoformat(),
+            "task_ids": task_ids,
+            "timetable": timetable,
+            "unscheduled": plan["unscheduled"],
+            "plan_version": plan["plan_version"],
+        }
+        return self._store_mutation(request_id, "plan_day", result)
 
     def add_goal(self, request_id: str | None = None, **goal) -> dict:
         cached = self._cached_mutation(request_id, "add_goal")

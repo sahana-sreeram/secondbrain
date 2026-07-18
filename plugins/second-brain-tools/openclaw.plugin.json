@@ -32,6 +32,7 @@
   "contracts": {
     "tools": [
       "second_brain_add_task",
+      "second_brain_plan_day",
       "second_brain_add_goal",
       "second_brain_add_fixed_event",
       "second_brain_complete_task",

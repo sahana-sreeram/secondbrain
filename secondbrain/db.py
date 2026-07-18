@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     energy TEXT NOT NULL DEFAULT 'medium' CHECK (energy IN ('low','medium','high')),
     work_type TEXT NOT NULL DEFAULT 'shallow' CHECK (work_type IN ('deep','shallow','passive')),
     context TEXT NOT NULL DEFAULT 'personal' CHECK (context IN ('work','personal','any')),
+    preferred_time TEXT NOT NULL DEFAULT 'any' CHECK (preferred_time IN ('morning','afternoon','evening','any')),
     min_block_minutes INTEGER NOT NULL DEFAULT 30,
     splittable INTEGER NOT NULL DEFAULT 1,
     status TEXT NOT NULL DEFAULT 'todo' CHECK (status IN ('todo','scheduled','in_progress','waiting','blocked','snoozed','done','cancelled')),
@@ -130,6 +131,8 @@ class Database:
         task_columns = {row[1] for row in conn.execute("PRAGMA table_info(tasks)")}
         if "context" not in task_columns:
             conn.execute("ALTER TABLE tasks ADD COLUMN context TEXT NOT NULL DEFAULT 'personal' CHECK (context IN ('work','personal','any'))")
+        if "preferred_time" not in task_columns:
+            conn.execute("ALTER TABLE tasks ADD COLUMN preferred_time TEXT NOT NULL DEFAULT 'any' CHECK (preferred_time IN ('morning','afternoon','evening','any'))")
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:

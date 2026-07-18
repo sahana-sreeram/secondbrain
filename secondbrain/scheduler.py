@@ -158,7 +158,7 @@ class Scheduler:
                     slot = self._find_slot(
                         duration=duration, now=earliest, horizon=task_horizon,
                         grid=grid, daily_load=daily_load, profile=profile,
-                        acceptable_days=set(profile["schedule_days"]), preferred_time="any",
+                        acceptable_days=set(profile["schedule_days"]), preferred_time=task["preferred_time"],
                         work_type=task["work_type"], context=task["context"], excluded_days=set(),
                     )
                     if not slot and task["splittable"] and duration > task["min_block_minutes"]:
@@ -166,7 +166,7 @@ class Scheduler:
                         slot = self._find_slot(
                             duration=duration, now=earliest, horizon=task_horizon,
                             grid=grid, daily_load=daily_load, profile=profile,
-                            acceptable_days=set(profile["schedule_days"]), preferred_time="any",
+                            acceptable_days=set(profile["schedule_days"]), preferred_time=task["preferred_time"],
                             work_type=task["work_type"], context=task["context"], excluded_days=set(),
                         )
                     if not slot:

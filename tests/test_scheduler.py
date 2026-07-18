@@ -164,3 +164,64 @@ def test_retried_task_mutation_returns_original_result_without_duplicate(tmp_pat
     assert task_count == 1
     assert second["task_id"] == first["task_id"]
     assert second["idempotent_replay"] is True
+
+
+def test_plan_day_adds_one_batch_and_returns_chronological_timetable(tmp_path):
+    brain = SecondBrain(str(tmp_path / "brain.sqlite3"))
+    with brain.db.connect() as conn:
+        conn.execute("UPDATE profile SET max_daily_minutes=600 WHERE id=1")
+    result = brain.plan_day(
+        day="2026-07-18",
+        now="2026-07-18T07:00:00-04:00",
+        request_id="telegram:day-plan:1",
+        activities=[
+            {"title": "Code", "duration_minutes": 120, "priority": 5, "energy": "high", "work_type": "deep", "preferred_time": "morning"},
+            {"title": "Work", "duration_minutes": 120, "priority": 4, "context": "work"},
+            {"title": "Workout", "duration_minutes": 60, "priority": 3},
+            {"title": "Practice violin", "duration_minutes": 60, "priority": 2},
+            {"title": "Movie", "duration_minutes": 180, "priority": 1, "preferred_time": "evening", "splittable": False},
+        ],
+    )
+    assert len(result["task_ids"]) == 5
+    assert result["unscheduled"] == []
+    starts = [datetime.fromisoformat(block["starts_at"]) for block in result["timetable"]]
+    assert starts == sorted(starts)
+    movie = next(block for block in result["timetable"] if block["title"] == "Movie")
+    assert datetime.fromisoformat(movie["starts_at"]).hour >= 17
+
+
+def test_plan_day_retry_returns_original_batch_without_new_tasks(tmp_path):
+    brain = SecondBrain(str(tmp_path / "brain.sqlite3"))
+    request_id = "telegram:day-plan:retry"
+    first = brain.plan_day(
+        day="2026-07-18",
+        now="2026-07-18T07:00:00-04:00",
+        request_id=request_id,
+        activities=[{"title": "Workout", "duration_minutes": 60}],
+    )
+    second = brain.plan_day(
+        day="2026-07-18",
+        now="2026-07-18T07:00:00-04:00",
+        request_id=request_id,
+        activities=[{"title": "Different retry wording", "duration_minutes": 120}],
+    )
+    with brain.db.connect() as conn:
+        count = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
+    assert count == 1
+    assert second["task_ids"] == first["task_ids"]
+    assert second["idempotent_replay"] is True
+
+
+def test_plan_day_reports_work_that_cannot_fit(tmp_path):
+    brain = SecondBrain(str(tmp_path / "brain.sqlite3"))
+    with brain.db.connect() as conn:
+        conn.execute("UPDATE profile SET max_daily_minutes=60 WHERE id=1")
+    result = brain.plan_day(
+        day="2026-07-18",
+        now="2026-07-18T07:00:00-04:00",
+        activities=[
+            {"title": "Priority task", "duration_minutes": 60, "priority": 5},
+            {"title": "Overflow task", "duration_minutes": 60, "priority": 1},
+        ],
+    )
+    assert any(item["title"] == "Overflow task" for item in result["unscheduled"])

@@ -27,6 +27,13 @@ Every mutation returns the complete replacement plan as JSON. The OpenClaw skill
 - Reproducible plan versions for identical inputs and planning time
 - Google Calendar busy-time import and managed-block reconciliation
 - Structured morning brief data for Telegram delivery
+- Atomic natural-language daily planning for multiple activities
+
+## Daily timetable planning
+
+A single Telegram message can describe a full day. OpenClaw collects any missing durations once, then sends one validated activity batch to the deterministic scheduler. The batch is inserted atomically, replanned once, protected against Telegram retries, and returned as a chronological timetable with explicit capacity conflicts.
+
+Time preferences such as morning, afternoon, and evening affect placement without pretending they are fixed appointments. Hard earliest-start and deadline constraints remain available when the user supplies them.
 
 Weather, news, expenses, and production deployment remain future integration layers.
 

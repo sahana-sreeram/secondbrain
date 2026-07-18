@@ -32,6 +32,7 @@ const plugin = defineToolPlugin({
                 energy: Type.Optional(Type.Union([Type.Literal("low"), Type.Literal("medium"), Type.Literal("high")])),
                 workType: Type.Optional(Type.Union([Type.Literal("deep"), Type.Literal("shallow"), Type.Literal("passive")])),
                 context: Type.Optional(Type.Union([Type.Literal("work"), Type.Literal("personal"), Type.Literal("any")])),
+                preferredTime: Type.Optional(Type.Union([Type.Literal("morning"), Type.Literal("afternoon"), Type.Literal("evening"), Type.Literal("any")])),
                 minBlockMinutes: Type.Optional(Type.Integer({ minimum: 5, maximum: 1440 })),
                 splittable: Type.Optional(Type.Boolean()),
                 requestId,
@@ -45,11 +46,55 @@ const plugin = defineToolPlugin({
                 option(args, "--energy", params.energy);
                 option(args, "--work-type", params.workType);
                 option(args, "--context", params.context);
+                option(args, "--preferred-time", params.preferredTime);
                 option(args, "--min-block-minutes", params.minBlockMinutes);
                 if (params.splittable === false)
                     args.push("--not-splittable");
                 option(args, "--request-id", params.requestId);
                 return runScheduler("add-task", args, config);
+            },
+        }),
+        tool({
+            name: "second_brain_plan_day",
+            label: "Plan a Day",
+            description: "Atomically add multiple activities and return one prioritized timetable for the requested local date. Before calling, collect every missing duration in one concise question. Call once for the complete batch, not once per activity.",
+            parameters: Type.Object({
+                date: Type.String({ description: "Local date in YYYY-MM-DD format." }),
+                now: Type.Optional(isoDateTime),
+                activities: Type.Array(Type.Object({
+                    title: Type.String({ minLength: 1 }),
+                    durationMinutes: Type.Integer({ minimum: 5, maximum: 1440 }),
+                    earliestStart: Type.Optional(isoDateTime),
+                    deadline: Type.Optional(isoDateTime),
+                    priority: Type.Optional(Type.Integer({ minimum: 1, maximum: 5 })),
+                    energy: Type.Optional(Type.Union([Type.Literal("low"), Type.Literal("medium"), Type.Literal("high")])),
+                    workType: Type.Optional(Type.Union([Type.Literal("deep"), Type.Literal("shallow"), Type.Literal("passive")])),
+                    context: Type.Optional(Type.Union([Type.Literal("work"), Type.Literal("personal"), Type.Literal("any")])),
+                    preferredTime: Type.Optional(Type.Union([Type.Literal("morning"), Type.Literal("afternoon"), Type.Literal("evening"), Type.Literal("any")])),
+                    minBlockMinutes: Type.Optional(Type.Integer({ minimum: 5, maximum: 1440 })),
+                    splittable: Type.Optional(Type.Boolean()),
+                }, { additionalProperties: false }), { minItems: 1, maxItems: 30 }),
+                requestId,
+            }, { additionalProperties: false }),
+            execute: (params, config, context) => {
+                context.signal?.throwIfAborted();
+                const activities = params.activities.map((activity) => ({
+                    title: activity.title,
+                    duration_minutes: activity.durationMinutes,
+                    earliest_start: activity.earliestStart,
+                    deadline: activity.deadline,
+                    priority: activity.priority,
+                    energy: activity.energy,
+                    work_type: activity.workType,
+                    context: activity.context,
+                    preferred_time: activity.preferredTime,
+                    min_block_minutes: activity.minBlockMinutes,
+                    splittable: activity.splittable,
+                }));
+                const args = ["--date", params.date, "--activities-json", JSON.stringify(activities)];
+                option(args, "--now", params.now);
+                option(args, "--request-id", params.requestId);
+                return runScheduler("plan-day", args, config);
             },
         }),
         tool({
@@ -169,6 +214,7 @@ plugin.register = (api) => {
     const mutationOrdinalByRun = new Map();
     const mutationTools = new Set([
         "second_brain_add_task",
+        "second_brain_plan_day",
         "second_brain_add_goal",
         "second_brain_add_fixed_event",
         "second_brain_complete_task",

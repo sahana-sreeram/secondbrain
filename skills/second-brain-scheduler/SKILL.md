@@ -17,9 +17,21 @@ Use the typed `second_brain_*` tools for all schedule state. Do not invent, reta
 6. Report what was added, which blocks changed, and any unscheduled minutes.
 7. Never claim work fits when the result includes `unscheduled` entries.
 
+## Daily planning requests
+
+When one message lists several activities for a day, use `second_brain_plan_day` rather than calling `second_brain_add_task` repeatedly.
+
+1. Extract the complete activity list before mutating state.
+2. Duration is required for every activity. If any are missing, ask one concise question listing all missing durations.
+3. Infer ordinary priority, context, energy, work type, preferred time, and splittability when the user's wording supports it. Do not invent a fixed appointment time.
+4. Submit the entire list in one `second_brain_plan_day` call.
+5. Present the returned `timetable` chronologically and disclose every returned `unscheduled` item.
+6. Do not run a second replan after `second_brain_plan_day`; the batch tool already replans once.
+
 ## Tool selection
 
 - Use `second_brain_add_task` for finite work, including one-day extra practice or a deadline-bound commitment.
+- Use `second_brain_plan_day` when the user lists multiple activities and wants a timetable for one day.
 - Use `second_brain_add_goal` for recurring commitments with a weekly cadence.
 - Use `second_brain_add_fixed_event` for immovable appointments or imported calendar events.
 - Use `second_brain_complete_task` only after resolving the intended task to its numeric ID.

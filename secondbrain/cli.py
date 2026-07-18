@@ -24,6 +24,7 @@ def parser() -> argparse.ArgumentParser:
     task.add_argument("--energy", choices=["low", "medium", "high"], default="medium")
     task.add_argument("--work-type", choices=["deep", "shallow", "passive"], default="shallow")
     task.add_argument("--context", choices=["work", "personal", "any"], default="personal")
+    task.add_argument("--preferred-time", choices=["morning", "afternoon", "evening", "any"], default="any")
     task.add_argument("--min-block-minutes", type=int, default=30)
     task.add_argument("--not-splittable", action="store_false", dest="splittable")
     task.add_argument("--request-id")
@@ -65,6 +66,11 @@ def parser() -> argparse.ArgumentParser:
     calendar.add_argument("--now")
     brief = sub.add_parser("morning-brief")
     brief.add_argument("--date")
+    day_plan = sub.add_parser("plan-day")
+    day_plan.add_argument("--date", required=True, dest="day")
+    day_plan.add_argument("--activities-json", required=True)
+    day_plan.add_argument("--now")
+    day_plan.add_argument("--request-id")
     return p
 
 
@@ -100,6 +106,13 @@ def main() -> None:
         result = build_morning_brief(
             brain.db,
             datetime.fromisoformat(data["date"]).date() if data["date"] else None,
+        )
+    elif command == "plan-day":
+        result = brain.plan_day(
+            day=data["day"],
+            activities=json.loads(data["activities_json"]),
+            now=data["now"],
+            request_id=data["request_id"],
         )
     else:
         now = datetime.now()
